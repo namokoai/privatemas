@@ -31,6 +31,7 @@ worker/private/migrations/ D1 SQL migrations
 worker/private/tests/      Node unit tests
 scripts/                   Local deployment helper
 docs/                      Operational notes
+.github/workflows/         GitHub Actions deployment workflow
 ```
 
 ## Cloudflare bindings and migration
@@ -54,7 +55,16 @@ Set these in Cloudflare Dashboard → Workers & Pages → `private` → Settings
 
 `APP_ENV=production` and `RANDOM_CHAT_ENABLED=true` are already set in the Worker configuration. Do not put real secret values in this repository, `.env`, workflow files, or chat messages. Account creation, login and OTP deliberately fail closed until the required settings exist.
 
-## Local development
+### GitHub Actions deployment
+
+The workflow `.github/workflows/deploy-private-worker.yml` runs on changes to `public/**` or `worker/private/**`, and can also be started manually from the Actions tab. Before using it, add:
+
+- Repository **secret** `CLOUDFLARE_API_TOKEN` with permission to deploy Workers and apply D1 migrations.
+- Repository **variable** `CLOUDFLARE_ACCOUNT_ID` with the Cloudflare account ID.
+
+The workflow runs source checks and tests, applies pending remote D1 migrations, then deploys Worker code and static assets. Worker runtime secrets listed above are configured separately in the Cloudflare Dashboard and are not copied into GitHub.
+
+### Local development
 
 Requirements: Node.js 22.5+.
 
@@ -68,16 +78,17 @@ npm run dev
 
 The `.dev.vars` file is ignored by Git. Use test-only credentials for local development.
 
-## Deploy updates
+### Manual deploy
 
-The Worker is already deployed. After changing source, from the repository root run:
+After Wrangler is authenticated to the Cloudflare account:
 
 ```bash
 cd worker/private
+npx wrangler d1 migrations apply private-anonymous-db --remote --config wrangler.jsonc
 npx wrangler deploy --config wrangler.jsonc
 ```
 
-Wrangler needs to be authenticated to the Cloudflare account first. The existing D1 binding and Durable Object migration are defined in `wrangler.jsonc`.
+The Worker is already deployed to the URL above.
 
 ## Age safety and launch checklist
 
