@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'source-bundle.trigger'
+      - 'source-bundle.trigger2'
 permissions:
   contents: write
 jobs:
@@ -17,14 +17,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ ! -s source-bundle.tar.xz.b64 ]]; then
+          if [[ ! -s source-bundle.trigger2 ]]; then
             echo "No bundle trigger file; nothing to materialize."
             exit 0
           fi
           cat source-bundle.part-* > /tmp/source-bundle.tar.xz.b64
           base64 --decode /tmp/source-bundle.tar.xz.b64 > /tmp/source-bundle.tar.xz
           tar -xJf /tmp/source-bundle.tar.xz -C .
-          rm -f source-bundle.part-* source-bundle.tar.xz.b64
+          rm -f source-bundle.part-* source-bundle.tar.xz.b64 source-bundle.tar.xz source-bundle.tar.xz.b64 source-bundle.trigger source-bundle.trigger2
           rm -f .github/workflows/materialize-bundle.yml .github/workflows/deploy-private-worker.yml
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
