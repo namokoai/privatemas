@@ -1,0 +1,39 @@
+name: Deploy Private Worker
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'public/**'
+      - 'worker/private/**'
+      - 'scripts/deploy-private.sh'
+      - '.github/workflows/deploy-private-worker.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Worker tooling
+        working-directory: worker/private
+        run: npm install
+      - name: Check source
+        working-directory: worker/private
+        run: npm run check && npm test
+      - name: Apply D1 migrations
+        working-directory: worker/private
+        run: npx wrangler d1 migrations apply private-anonymous-db --remote --config wrangler.jsonc
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Deploy Worker and assets
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: worker/private
+          command: deploy --config wrangler.jsonc
