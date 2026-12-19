@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#050a12">
+  <meta name="description" content="Anonymous — ruang ngobrol, random chat, dan QnA. Tetap anonim, tetap pegang kendali.">
+  <title>Anonymous — your space</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/style.css">
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="space-bg" aria-hidden="true"><div class="stars stars-a"></div><div class="stars stars-b"></div><div class="nebula nebula-one"></div><div class="nebula nebula-two"></div><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div></div>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#public" aria-label="Anonymous home">
+        <span class="brand-mark"><i></i><i></i><i></i></span>
+        <span>anonymous<span class="brand-dot">.</span><small>YOUR SPACE, YOUR RULES</small></span>
+      </a>
+      <nav class="main-nav" aria-label="Navigasi utama">
+        <button class="nav-item active" data-view="public"><span class="nav-ico">◉</span> Global</button>
+        <button class="nav-item" data-view="random"><span class="nav-ico">⌁</span> Random</button>
+        <button class="nav-item" data-view="qna"><span class="nav-ico">✳</span> QnA</button>
+        <button class="nav-item" data-view="activity"><span class="nav-ico">◷</span> Aktivitas</button>
+      </nav>
+      <div class="top-actions">
+        <button class="icon-button sound-button" id="soundToggle" type="button" title="Ambient sound" hidden>♫</button>
+        <button class="profile-button" id="profileShortcut" type="button"><span class="avatar" id="avatarInitial">A</span><span id="profileLabel">Guest</span></button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <section class="view active" id="view-public" aria-labelledby="publicTitle">
+        <div class="view-heading compact-heading">
+          <div><span class="eyebrow"><span class="pulse-dot"></span> GLOBAL CHANNEL</span><h1 id="publicTitle">Ngobrol <em>bebas.</em></h1><p>Masuk aja, nimbrung. Mau bikin ruang sendiri juga bisa.</p></div>
+          <div class="heading-chip"><span class="tiny-live"></span> <span id="globalStatus">Nyambungin...</span></div>
+        </div>
+        <div class="public-layout">
+          <aside class="room-rail panel">
+            <div class="rail-head"><div><span class="eyebrow">YOUR PLACES</span><h2>Ruang ngobrol</h2></div><button class="icon-button small" id="refreshRooms" title="Refresh ruang">↻</button></div>
+            <button class="room-create-trigger" id="openRoomCreate"><span class="plus-symbol">＋</span><span><b>Bikin ruang</b><small>Mulai obrolan baru</small></span><span class="arrow">↗</span></button>
+            <div class="room-list" id="roomList"><div class="skeleton-row"></div><div class="skeleton-row"></div></div>
+            <div class="room-join"><label for="joinCode">Punya kode ruang?</label><div class="inline-field"><input id="joinCode" maxlength="10" placeholder="Kode ruang"><button id="joinRoom" class="button button-quiet">Gabung</button></div></div>
+            <div class="rail-safety"><span>✳</span><p><b>Jaga privasi, bro.</b><br>Jangan sebar nomor, alamat, email, atau info pribadi.</p></div>
+          </aside>
+
+          <section class="chat-panel panel" aria-label="Global chat">
+            <header class="chat-head">
+              <div class="chat-head-main"><div class="channel-avatar">⌁</div><div><span class="eyebrow">PUBLIC SPACE</span><h2 id="roomTitle">Lobby Umum</h2><div class="room-meta">Kode <b id="roomCode">LOBBY</b><button class="text-link" id="copyRoomCode">Salin</button></div></div></div>
+              <div class="chat-head-side"><span class="connection-pill"><span class="status-led" id="roomStatusLed"></span><span id="roomStatus">Nyambung</span></span><span class="online-count" id="roomOnline">0 online</span><button class="icon-button small danger-icon" id="leaveRoom" title="Keluar dari ruang">↗</button></div>
+            </header>
+            <div class="chat-notice"><span>✦</span><span>Ngobrol santai. Kalau ada yang kelewatan, laporin aja.</span></div>
+            <div class="message-list" id="roomMessages" aria-live="polite"><div class="empty-state"><span class="empty-orbit">◌</span><b>Belum ada yang ngobrol.</b><p>Sapa duluan, siapa tahu nyambung.</p></div></div>
+            <form class="composer" id="roomComposer">
+              <div class="composer-main"><textarea id="roomInput" rows="1" maxlength="500" placeholder="Tulis sesuatu..." autocomplete="off" aria-label="Tulis pesan ke global chat"></textarea><div class="composer-meta"><span id="roomCooldown">Bebas ngobrol · cooldown 10 detik</span><span id="roomCharCount">0 / 500</span></div></div>
+              <button class="send-button" id="roomSend" type="submit" aria-label="Kirim pesan"><span>↗</span></button>
+            </form>
+            <div class="composer-foot"><span>Enter kirim · Shift + Enter buat baris baru</span><span>Pesan ilang otomatis dalam 24 jam</span></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="view" id="view-random" aria-labelledby="randomTitle">
+        <div class="view-heading"><div><span class="eyebrow">ONE TO ONE · TEMPORARY</span><h1 id="randomTitle">Satu koneksi.<br><em>Siapa tahu klik.</em></h1><p>Ketemu orang baru tanpa nyimpen riwayat chat. Pilih rentang umur dulu.</p></div><div class="heading-chip"><span class="tiny-live"></span> Sesi sementara</div></div>
+        <div class="random-shell">
+          <section class="random-idle panel" id="randomIdle">
+            <div class="random-card-top"><div><span class="eyebrow">MATCH SETTINGS</span><h2>Nyari siapa nih?</h2><p>Pilih umur partner yang mau lo temuin. Remaja dan dewasa tetap di jalur masing-masing.</p></div><div class="radar-art" aria-hidden="true"><span></span><i></i><b></b></div></div>
+            <div class="random-fields">
+              <div class="field"><label for="targetAge">Rentang umur yang dicari</label><select id="targetAge" class="input"><option value="teen_13_17">13–17 tahun</option></select><small id="ageFilterHelp">Akun 13–17 cuma bisa ketemu akun 13–17.</small></div>
+              <div class="field"><label for="prefHobby">Topik obrolan <span>(opsional)</span></label><input id="prefHobby" class="input" maxlength="32" placeholder="Mis. musik, game, anime..."><small>Topik harus sama dengan partner biar masuk antrean yang sama.</small></div>
+            </div>
+            <div class="age-note"><span>◇</span><p>Kelompok umur akun cuma deklarasi, bukan verifikasi identitas. Jangan spill info pribadi. Foto dan file nggak tersedia di random chat.</p></div>
+            <button class="button button-primary full-width big-button" id="startRandom">Cari partner <span>↗</span></button>
+            <p class="micro-note" id="randomLoginHint">Masuk akun dulu buat mulai cari partner.</p>
+          </section>
+
+          <section class="random-searching panel" id="randomSearching" hidden>
+            <div class="search-orbit"><span></span><i></i><b></b></div>
+            <span class="eyebrow">MATCHMAKING</span><h2>Nyari partner...</h2><p id="searchingCopy">Lagi nyari orang yang cocok sama filter lo.</p>
+            <div class="search-filter-line"><span>FILTER</span><b id="searchingAge">13–17 tahun</b></div>
+            <button class="button button-quiet full-width cancel-search" id="cancelRandom">✕ Batal cari</button>
+          </section>
+
+          <section class="random-matched panel" id="randomMatched" hidden>
+            <header class="chat-head random-chat-head"><div class="chat-head-main"><div class="channel-avatar">⌁</div><div><span class="eyebrow">PARTNER KETEMU</span><h2 id="randomPartner">Partner</h2><div class="room-meta"><span id="randomPartnerAge">Kelompok umur</span><span class="status-online">● Terhubung</span></div></div></div><div class="chat-head-side"><button class="button button-quiet small-button" id="skipRandom">Skip ↗</button><button class="icon-button small danger-icon" id="stopRandom" title="Akhiri sesi">×</button></div></header>
+            <div class="chat-notice"><span>✦</span><span>Jaga obrolan tetap aman. Jangan kirim alamat, nomor, akun medsos, atau data pribadi.</span></div>
+            <div class="message-list random-message-list" id="randomMessages" aria-live="polite"><div class="empty-state"><span class="empty-orbit">◌</span><b>Partner udah masuk.</b><p>Mulai dari halo juga boleh.</p></div></div>
+            <form class="composer" id="randomComposer"><div class="composer-main"><textarea id="randomInput" maxlength="500" rows="1" placeholder="Ketik pesan..." autocomplete="off" aria-label="Tulis pesan ke partner"></textarea><div class="composer-meta"><span id="randomChatStatus">Pesan sementara</span><span id="randomCharCount">0 / 500</span></div></div><button class="send-button" id="randomSend" type="submit" aria-label="Kirim pesan"><span>↗</span></button></form>
+            <div class="composer-foot"><button class="text-link danger-text" id="reportRandom">⚑ Laporkan</button><button class="text-link danger-text" id="blockRandom">⊘ Blokir partner</button><span>Chat nggak disimpan</span></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="view" id="view-qna" aria-labelledby="qnaTitle">
+        <div class="view-heading"><div><span class="eyebrow">COMMUNITY QUESTIONS</span><h1 id="qnaTitle">Tanya aja.<br><em>Nggak usah jaim.</em></h1><p>Punya pertanyaan? Lempar ke sini. Bisa juga bantu jawab punya orang lain.</p></div><button class="button button-primary" id="newQuestion">＋ Bikin pertanyaan</button></div>
+        <div class="qna-layout"><div class="qna-feed" id="qnaFeed"><div class="loading-card">Lagi ambil pertanyaan...</div></div><aside class="panel qna-side"><span class="eyebrow">QUICK NOTE</span><h3>Jaga obrolan tetap sehat.</h3><p>Jangan masukin data pribadi, kata sandi, nomor, atau detail yang bisa ngenalin seseorang.</p><div class="side-line"></div><div class="qna-stat"><b id="qnaCount">—</b><span>pertanyaan di komunitas</span></div></aside></div>
+        <section class="panel question-detail" id="questionDetail" hidden></section>
+      </section>
+
+      <section class="view" id="view-activity" aria-labelledby="activityTitle">
+        <div class="view-heading"><div><span class="eyebrow">YOUR SPACE</span><h1 id="activityTitle">Aktivitas <em>lo.</em></h1><p>Update dan kabar yang nyangkut ke akun lo.</p></div></div>
+        <section class="panel activity-panel"><div class="panel-title"><h2>Notifikasi</h2><button class="text-link" id="refreshActivity">↻ Refresh</button></div><div id="activityList"><div class="empty-state compact-empty"><b>Belum ada aktivitas.</b><p>Nanti notif baru bakal nongol di sini.</p></div></div></section>
+        <section class="panel activity-panel" id="blockListPanel"><div class="panel-title"><h2>Akun yang lo blokir</h2><button class="text-link" id="refreshBlocks">↻ Refresh</button></div><div id="blockList"><p class="muted-copy">Masuk akun buat lihat daftar blokir.</p></div></section>
+        <section class="panel activity-panel admin-panel" id="adminPanel" hidden><div class="panel-title"><h2>Panel admin</h2><span class="admin-chip">ADMIN</span></div><div id="adminReports"><p class="muted-copy">Belum ada data.</p></div></section>
+      </section>
+
+      <section class="view" id="view-account" aria-labelledby="accountTitle">
+        <div class="view-heading"><div><span class="eyebrow">ACCOUNT & IDENTITY</span><h1 id="accountTitle">Tetap jadi <em>diri lo.</em></h1><p>Nama publik beda dari email. Email nggak ditampilin ke pengguna lain.</p></div></div>
+        <div class="account-layout">
+          <section class="panel account-panel" id="accountForms">
+            <div class="auth-tabs"><button class="auth-tab active" data-auth="login">Masuk</button><button class="auth-tab" data-auth="register">Bikin akun</button><button class="auth-tab" data-auth="otp">Pakai OTP</button></div>
+            <form id="loginForm" class="auth-form"><span class="eyebrow">WELCOME BACK</span><h2>Balik lagi?</h2><label>Email</label><input class="input" name="email" type="email" required autocomplete="email" placeholder="email@contoh.com"><label>Password</label><input class="input" name="password" type="password" required autocomplete="current-password" placeholder="Password akun"><div class="captcha-slot" id="loginCaptcha"></div><button class="button button-primary full-width big-button" type="submit">Masuk <span>↗</span></button></form>
+            <form id="registerForm" class="auth-form" hidden><span class="eyebrow">CREATE YOUR ID</span><h2>Bikin akun baru</h2><label>Nama samaran</label><input class="input" name="alias" maxlength="24" required placeholder="Nama yang tampil di chat"><label>Email</label><input class="input" name="email" type="email" required autocomplete="email" placeholder="email@contoh.com"><label>Password</label><input class="input" name="password" type="password" minlength="10" required autocomplete="new-password" placeholder="Minimal 10 karakter"><label>Kelompok umur</label><select class="input" name="ageBand" required><option value="">Pilih rentang umur</option><option value="teen_13_17">13–17 tahun</option><option value="adult_18_25">18–25 tahun</option><option value="adult_26_plus">26 tahun ke atas</option></select><p class="form-hint">Umur minimum 13 tahun. Rentang ini deklarasi akun, bukan verifikasi identitas.</p><div class="captcha-slot" id="registerCaptcha"></div><button class="button button-primary full-width big-button" type="submit">Bikin akun <span>↗</span></button></form>
+            <form id="otpForm" class="auth-form" hidden><span class="eyebrow">PASSWORDLESS ACCESS</span><h2>Masuk via OTP</h2><label>Email akun</label><input class="input" name="email" type="email" required placeholder="email@contoh.com"><div class="captcha-slot" id="otpCaptcha"></div><button class="button button-muted" id="requestOtp" type="button">Kirim kode OTP</button><label>Kode OTP</label><input class="input otp-input" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000"><p class="form-hint">Kode berlaku 10 menit. Jangan kasih kode ini ke siapa pun.</p><button class="button button-primary full-width big-button" type="submit">Verifikasi & masuk <span>↗</span></button></form>
+            <div class="auth-feedback" id="authFeedback" role="status" aria-live="polite"></div>
+          </section>
+          <aside class="account-aside"><div class="account-orb" aria-hidden="true"><div></div><span></span></div><div class="panel account-info"><span class="eyebrow">YOUR IDENTITY</span><h3 id="accountGreeting">Masih jadi Guest</h3><p id="accountDescription">Masuk atau bikin akun buat nyimpen pertanyaan, blokir lintas perangkat, dan pakai random chat.</p><button class="button button-quiet full-width" id="logoutButton" hidden>Keluar akun</button></div></aside>
+        </div>
+      </section>
+    </main>
+    <footer class="footer"><span>ANONYMOUS <b>v3.0</b></span><a href="/privacy.html" target="_blank" rel="noopener">Privasi & aturan</a><span class="footer-tag">STAY KIND. STAY LOW-KEY.</span></footer>
+  </div>
+
+  <dialog class="modal" id="createRoomDialog"><form method="dialog" id="createRoomForm"><div class="modal-head"><div><span class="eyebrow">NEW SPACE</span><h2>Bikin ruang baru</h2></div><button class="icon-button" value="cancel" aria-label="Tutup">×</button></div><label>Nama ruang</label><input id="newRoomName" class="input" maxlength="40" required placeholder="Mis. ruang musik malam"><label class="check-label"><input id="newRoomPublic" type="checkbox" checked> Tampilkan di jelajah publik</label><button class="button button-primary full-width" id="createRoomButton" value="default">Bikin ruang ↗</button></form></dialog>
+  <dialog class="modal" id="questionDialog"><form method="dialog" id="questionForm"><div class="modal-head"><div><span class="eyebrow">QNA DROP</span><h2>Lempar pertanyaan</h2></div><button class="icon-button" value="cancel" aria-label="Tutup">×</button></div><label>Judul</label><input class="input" name="title" maxlength="120" required placeholder="Apa yang lagi kepikiran?"><label>Isi pertanyaan</label><textarea class="input textarea" name="body" rows="5" maxlength="4000" required placeholder="Ceritain dikit konteksnya..."></textarea><label>Kategori</label><select class="input" name="category"><option>Umum</option><option>Teknologi</option><option>Musik</option><option>Belajar</option><option>Life</option></select><button class="button button-primary full-width" type="submit">Posting pertanyaan ↗</button></form></dialog>
+  <div class="toast-region" id="toastRegion" aria-live="polite"></div>
+</body>
+</html>

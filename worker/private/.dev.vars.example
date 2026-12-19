@@ -1,0 +1,9 @@
+# Copy to .dev.vars for local development. Never commit real values.
+APP_ENV=development
+APP_SECRET=replace-with-a-random-secret-at-least-32-characters
+RANDOM_CHAT_ENABLED=true
+TURNSTILE_SITE_KEY=replace-with-turnstile-site-key
+TURNSTILE_SECRET=replace-with-turnstile-secret
+RESEND_API_KEY=re_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+MAIL_FROM=Anonymous <hello@example.com>
+ADMIN_EMAILS=admin@example.com

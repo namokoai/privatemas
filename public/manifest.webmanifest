@@ -1,0 +1,14 @@
+{
+  "name": "Anonymous",
+  "short_name": "Anonymous",
+  "description": "Ruang ngobrol, random chat, dan QnA. Tetap anonim, tetap pegang kendali.",
+  "id": "/",
+  "start_url": "/#public",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#050a12",
+  "theme_color": "#050a12",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
