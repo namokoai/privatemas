@@ -1,6 +1,6 @@
 import { RoomHub, RandomMatchmaker } from './durable-objects.js';
 import {
-  AGE_BANDS, canChooseTarget, cookie, errorJson, hmac, json, normalizeAlias,
+  AGE_BANDS, ageBandForYears, canChooseTarget, isValidAgeYears, cookie, errorJson, hmac, json, normalizeAlias,
   normalizeEmail, normalizeText, parseCookies, randomCode, randomId, randomToken,
   readJson, validEmail, hashPassword, verifyPassword,
 } from './core.js';
@@ -72,7 +72,7 @@ async function currentUser(request, env) {
   if (!token || !env.APP_SECRET || env.APP_SECRET.length < 32) return null;
   const tokenHash = await hmac(token, env.APP_SECRET);
   const row = await env.DB.prepare(
-    `SELECT u.id,u.email,u.display_name,u.age_band,u.role,u.status
+    `SELECT u.id,u.email,u.display_name,u.age_band,u.age_years,u.role,u.status
      FROM sessions s JOIN users u ON u.id=s.user_id
      WHERE s.token_hash=? AND s.expires_at > datetime('now') LIMIT 1`
   ).bind(tokenHash).first();
@@ -143,7 +143,8 @@ function publicUser(user) {
     id: user.id,
     alias: user.display_name,
     ageBand: user.age_band,
-    ageLabel: AGE_BANDS[user.age_band] || '—',
+    ageYears: Number.isInteger(user.age_years) ? user.age_years : null,
+    ageLabel: Number.isInteger(user.age_years) ? `${user.age_years} tahun` : (AGE_BANDS[user.age_band] || '—'),
     role: user.role,
   };
 }
@@ -161,11 +162,12 @@ async function authRegister(request, env) {
   const email = normalizeEmail(body.email);
   const alias = normalizeAlias(body.alias);
   const password = String(body.password || '');
-  const ageBand = String(body.ageBand || '');
+  const ageYears = Number(body.ageYears);
+  const ageBand = ageBandForYears(ageYears);
   if (!validEmail(email)) return failure('Email-nya belum bener.');
   if (alias.length < 2) return failure('Nama samaran minimal 2 karakter.');
   if (password.length < 10 || password.length > 128) return failure('Password minimal 10 karakter.');
-  if (!Object.hasOwn(AGE_BANDS, ageBand)) return failure('Pilih rentang umur yang tersedia. Umur minimum 13 tahun.');
+  if (!ageBand) return failure('Umur harus angka bulat antara 13 dan 120 tahun.');
   if (!secretReadiness(env).appSecret) return failure('APP_SECRET belum dipasang di Worker Secrets.', 503, 'service_not_configured');
   if (!secretReadiness(env).turnstile) return failure('Turnstile belum disetel. Tambahkan TURNSTILE_SECRET dan TURNSTILE_SITE_KEY dulu.', 503, 'anti_bot_not_configured');
   if (!await verifyTurnstile(request, env, body.turnstileToken)) return failure('Verifikasi anti-bot gagal. Coba lagi.', 400, 'turnstile_failed');
@@ -175,10 +177,10 @@ async function authRegister(request, env) {
   const passwordHash = await hashPassword(password);
   const role = String(env.ADMIN_EMAILS || '').split(/[;,\s]+/).map(normalizeEmail).includes(email) ? 'admin' : 'user';
   await env.DB.prepare(
-    `INSERT INTO users (id,email,display_name,password_hash,age_band,role,age_attested_at)
-     VALUES (?,?,?,?,?,?,datetime('now'))`
-  ).bind(id, email, alias, passwordHash, ageBand, role).run();
-  const user = await env.DB.prepare('SELECT id,email,display_name,age_band,role,status FROM users WHERE id=?').bind(id).first();
+    `INSERT INTO users (id,email,display_name,password_hash,age_band,age_years,role,age_attested_at)
+     VALUES (?,?,?,?,?,?,?,datetime('now'))`
+  ).bind(id, email, alias, passwordHash, ageBand, ageYears, role).run();
+  const user = await env.DB.prepare('SELECT id,email,display_name,age_band,age_years,role,status FROM users WHERE id=?').bind(id).first();
   return createSession(request, env, user);
 }
 
@@ -191,7 +193,7 @@ async function authLogin(request, env) {
   if (!secretReadiness(env).appSecret) return failure('APP_SECRET belum dipasang di Worker Secrets.', 503, 'service_not_configured');
   if (!secretReadiness(env).turnstile) return failure('Turnstile belum disetel. Tambahkan TURNSTILE_SECRET dan TURNSTILE_SITE_KEY dulu.', 503, 'anti_bot_not_configured');
   if (!await verifyTurnstile(request, env, body.turnstileToken)) return failure('Verifikasi anti-bot gagal. Coba lagi.', 400, 'turnstile_failed');
-  const user = await env.DB.prepare('SELECT id,email,display_name,password_hash,age_band,role,status FROM users WHERE email=? LIMIT 1').bind(email).first();
+  const user = await env.DB.prepare('SELECT id,email,display_name,password_hash,age_band,age_years,role,status FROM users WHERE email=? LIMIT 1').bind(email).first();
   if (!user || user.status !== 'active' || !await verifyPassword(password, user.password_hash)) return failure('Email atau password nggak cocok.', 401, 'invalid_credentials');
   const updatedUser = await ensureAdmin(user, env);
   return createSession(request, env, updatedUser);
@@ -234,7 +236,7 @@ async function otpVerify(request, env) {
     await env.DB.prepare('UPDATE otp_tokens SET attempts=attempts+1 WHERE id=?').bind(record.id).run();
     return failure('Kode OTP nggak cocok.', 400, 'otp_invalid');
   }
-  const user = await env.DB.prepare('SELECT id,email,display_name,age_band,role,status FROM users WHERE email=? AND status=\'active\' LIMIT 1').bind(email).first();
+  const user = await env.DB.prepare('SELECT id,email,display_name,age_band,age_years,role,status FROM users WHERE email=? AND status=\'active\' LIMIT 1').bind(email).first();
   if (!user) return failure('Akun nggak ditemukan.', 404, 'account_not_found');
   await env.DB.prepare('UPDATE otp_tokens SET consumed_at=datetime(\'now\') WHERE id=?').bind(record.id).run();
   return createSession(request, env, await ensureAdmin(user, env));
@@ -326,21 +328,43 @@ async function connectRoom(request, env, room, actor) {
   return hub.fetch(new Request(target, request));
 }
 
+async function completeAccountAge(request, env, user) {
+  if (!user) return failure('Masuk dulu buat melengkapi profil.', 401, 'login_required');
+  if (Number.isInteger(user.age_years)) return failure('Umur akun sudah pernah disetel.', 409, 'age_already_set');
+  const body = await bodyOf(request);
+  if (body.__error) return failure(body.__error);
+  const ageYears = Number(body.ageYears);
+  const ageBand = ageBandForYears(ageYears);
+  if (!ageBand) return failure('Umur harus angka bulat antara 13 dan 120 tahun.');
+  await env.DB.prepare("UPDATE users SET age_years=?,age_band=?,age_attested_at=datetime('now'),updated_at=datetime('now') WHERE id=? AND age_years IS NULL")
+    .bind(ageYears, ageBand, user.id).run();
+  const updated = await env.DB.prepare('SELECT id,email,display_name,age_band,age_years,role,status FROM users WHERE id=?').bind(user.id).first();
+  return responseJson({ ok: true, user: publicUser(updated) });
+}
+
 async function connectRandom(request, env, user) {
   if (String(env.RANDOM_CHAT_ENABLED || 'false') !== 'true') return failure('Random chat lagi dimatiin dulu.', 503, 'random_disabled');
   if (!user) return failure('Random chat cuma buat akun yang udah masuk.', 401, 'login_required');
-  if (!user.age_band || !AGE_BANDS[user.age_band]) return failure('Lengkapi rentang umur akun dulu.');
+  if (!isValidAgeYears(user.age_years) || ageBandForYears(user.age_years) !== user.age_band) {
+    return failure('Lengkapi umur akun yang tepat sebelum mulai mencari partner.', 409, 'age_setup_required');
+  }
   const url = new URL(request.url);
-  const target = url.searchParams.get('target') || user.age_band;
-  if (!canChooseTarget(user.age_band, target)) return failure('Filter umur itu nggak tersedia buat akun lo.', 403, 'age_filter_blocked');
-  if (user.age_band === 'teen_13_17' && target !== 'teen_13_17') return failure('Akun 13–17 cuma bisa cari partner 13–17.', 403, 'age_cohort_blocked');
+  const minAge = Number(url.searchParams.get('minAge'));
+  const maxAge = Number(url.searchParams.get('maxAge'));
+  if (!canChooseTarget(user.age_band, minAge, maxAge)) {
+    return failure(user.age_band === 'teen_13_17'
+      ? 'Akun 13–17 hanya bisa mencari usia 13–17.'
+      : 'Filter Adult harus berada di rentang 18–120 tahun.', 403, 'age_filter_blocked');
+  }
   const matchmaker = env.MATCHMAKER.getByName('global');
   const endpoint = new URL('https://match.internal/connect');
   endpoint.searchParams.set('userId', user.id);
   endpoint.searchParams.set('alias', user.display_name);
   endpoint.searchParams.set('ageBand', user.age_band);
   endpoint.searchParams.set('cohort', user.age_band);
-  endpoint.searchParams.set('target', target);
+  endpoint.searchParams.set('ageYears', String(user.age_years));
+  endpoint.searchParams.set('minAge', String(minAge));
+  endpoint.searchParams.set('maxAge', String(maxAge));
   endpoint.searchParams.set('hobby', String(url.searchParams.get('hobby') || '').trim().slice(0, 32).toLowerCase());
   return matchmaker.fetch(new Request(endpoint, request));
 }
@@ -563,6 +587,7 @@ async function handleApi(request, env, ctx) {
   if (method === 'GET' && path === '/api/me') {
     return responseJson({ ok: true, user: user ? publicUser(user) : null, guest: !user, randomChatEnabled: String(env.RANDOM_CHAT_ENABLED || 'false') === 'true' });
   }
+  if (method === 'POST' && path === '/api/me/age') return completeAccountAge(request, env, user);
 
   if (path === '/api/rooms' && method === 'GET') return roomList(env).then(result => responseJson({ ok: true, rooms: result.results || [] }));
   if (path === '/api/rooms' && method === 'POST') return createRoom(request, env, actor);
