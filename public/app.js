@@ -73,7 +73,8 @@
   const updateAccountPanel = () => {
     $('#accountForms').hidden = Boolean(state.user);
     $('#logoutButton').hidden = !state.user;
-    if (state.user) $('#accountDescription').textContent = `Email tetap privat. Kelompok umur akun: ${state.user.ageLabel || '—'}.`;
+    $('#completeAgeForm').hidden = !state.user || Number.isInteger(state.user.ageYears);
+    if (state.user) $('#accountDescription').textContent = `Email tetap privat. Umur akun: ${state.user.ageLabel || 'belum diisi'}.`;
   };
 
   // Turnstile widgets are rendered only after the public site key is available.
@@ -93,23 +94,33 @@
     state.captchaReady = true;
   };
 
-  const ageLabel = value => ({teen_13_17:'13–17 tahun',adult_18_25:'18–25 tahun',adult_26_plus:'26+ tahun',adult_all:'18+ tahun'}[value] || '—');
+  const ageRangeLabel = (min, max) => min === max ? `${min} tahun` : `${min}–${max} tahun`;
   const updateAgeOptions = () => {
-    const select = $('#targetAge');
-    if (!select) return;
-    const options = state.user?.ageBand === 'teen_13_17'
-      ? [['teen_13_17','13–17 tahun']]
-      : state.user?.ageBand?.startsWith('adult_')
-        ? [['adult_all','18+ (bebas rentang)'],['adult_18_25','18–25 tahun'],['adult_26_plus','26 tahun ke atas']]
-        : [['teen_13_17','13–17 tahun (akun remaja)'],['adult_all','18+ (akun dewasa)']];
-    const current = select.value;
-    select.innerHTML = options.map(([value,label]) => `<option value="${value}">${label}</option>`).join('');
-    if (options.some(([v]) => v === current)) select.value = current;
-    $('#ageFilterHelp').textContent = state.user?.ageBand === 'teen_13_17'
-      ? 'Akun 13–17 hanya bisa ketemu akun 13–17. Nggak bisa diganti.'
-      : state.user?.ageBand?.startsWith('adult_')
-        ? 'Akun dewasa hanya akan dipasangkan dengan akun 18+. Pilih rentangnya.'
-        : 'Filter baru aktif setelah masuk. Kelompok remaja dan dewasa selalu dipisah.';
+    const minInput = $('#targetMinAge');
+    const maxInput = $('#targetMaxAge');
+    if (!minInput || !maxInput) return;
+    const teen = state.user?.ageBand === 'teen_13_17';
+    minInput.disabled = teen;
+    maxInput.disabled = teen;
+    if (teen) {
+      minInput.value = '13';
+      maxInput.value = '17';
+      minInput.min = '13';
+      maxInput.min = '17';
+      minInput.max = '17';
+      maxInput.max = '17';
+      $('#ageFilterHelp').textContent = 'Akun Juvenile hanya mencari partner usia 13–17. Start Match tetap tersedia.';
+    } else {
+      minInput.min = '18';
+      maxInput.min = '18';
+      minInput.max = '120';
+      maxInput.max = '120';
+      if (Number(minInput.value) < 18) minInput.value = '18';
+      if (Number(maxInput.value) < 18) maxInput.value = '120';
+      $('#ageFilterHelp').textContent = state.user?.ageBand?.startsWith('adult_')
+        ? 'Adult bisa mengatur umur sendiri, misalnya 40–40 atau 40–66. Target hanya 18+.'
+        : 'Masuk dulu untuk mulai mencari. Filter Adult 18+ dan Juvenile 13–17 selalu dipisah.';
+    }
   };
 
   // Global rooms and the fixed composer.
@@ -227,14 +238,21 @@
   const startRandom = () => {
     if (!state.user) { toast('Masuk akun dulu buat random chat.','error'); setView('account'); switchAuth('login'); return; }
     if (state.config?.randomChatEnabled !== true) { toast('Random chat lagi dimatiin.','error'); return; }
-    const target = $('#targetAge').value;
-    if (state.user.ageBand === 'teen_13_17' && target !== 'teen_13_17') { toast('Akun remaja cuma bisa cari akun remaja.','error'); return; }
+    if (!Number.isInteger(state.user.ageYears)) { toast('Lengkapi umur akun dulu di halaman Account.','error'); setView('account'); return; }
+    const teen = state.user.ageBand === 'teen_13_17';
+    const minAge = teen ? 13 : Number($('#targetMinAge').value);
+    const maxAge = teen ? 17 : Number($('#targetMaxAge').value);
+    if (!Number.isInteger(minAge) || !Number.isInteger(maxAge) || minAge > maxAge ||
+        (teen ? (minAge !== 13 || maxAge !== 17) : (minAge < 18 || maxAge > 120))) {
+      toast(teen ? 'Filter Juvenile tetap 13–17.' : 'Masukkan rentang Adult 18–120 yang valid.','error');
+      return;
+    }
     closeRandomSocket(); state.partnerId=null;
-    $('#searchingAge').textContent=ageLabel(target);
+    $('#searchingAge').textContent=ageRangeLabel(minAge,maxAge);
     $('#searchingCopy').textContent='Lagi nyari orang yang cocok sama filter lo.';
     setRandomState('searching');
     const topic = $('#prefHobby').value.trim().toLowerCase();
-    const socket = new WebSocket(wsUrl(`/api/random/socket?target=${encodeURIComponent(target)}&hobby=${encodeURIComponent(topic)}`));
+    const socket = new WebSocket(wsUrl(`/api/random/socket?minAge=${minAge}&maxAge=${maxAge}&hobby=${encodeURIComponent(topic)}`));
     state.randomSocket=socket;
     socket.addEventListener('open',()=> { $('#searchingCopy').textContent='Koneksi matchmaking aktif. Nunggu partner...'; });
     socket.addEventListener('message',event=>{
@@ -372,6 +390,17 @@
   $('#registerForm').addEventListener('submit',async event=>{event.preventDefault();try{await handleAuth(event.currentTarget,'/api/auth/register');}catch{}});
   $('#requestOtp').addEventListener('click',async()=>{const email=$('#otpForm [name=email]').value.trim();try{await api('/api/auth/otp/request',{method:'POST',body:{email,turnstileToken:turnstileToken('otp')}});authFeedback('Kode dikirim. Cek inbox atau folder spam.','success');}catch(err){authFeedback(err.message,'error');}});
   $('#otpForm').addEventListener('submit',async event=>{event.preventDefault();try{await handleAuth(event.currentTarget,'/api/auth/otp/verify');}catch{}});
+  $('#completeAgeForm').addEventListener('submit',async event=>{
+    event.preventDefault();
+    const ageYears=Number($('#completeAgeInput').value);
+    if(!Number.isInteger(ageYears)||ageYears<13||ageYears>120){toast('Umur harus angka bulat 13–120.','error');return;}
+    try {
+      const result=await api('/api/me/age',{method:'POST',body:{ageYears}});
+      setUser(result.user);
+      $('#completeAgeInput').value='';
+      toast('Umur akun disimpan.');
+    } catch(err) { toast(err.message,'error'); }
+  });
   $('#logoutButton').addEventListener('click',async()=>{try{await api('/api/auth/logout',{method:'POST',body:{}});setUser(null);toast('Udah keluar akun.');setView('public');}catch(err){toast(err.message,'error');}});
   $('#activityList').addEventListener('click',event=>{if(event.target.id==='activityLogin'){setView('account');switchAuth('login');}});
 
