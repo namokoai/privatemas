@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { normalizeText, isSameSafeCohort, canPairAgeTargets, AGE_BANDS } from './core.js';
+import { normalizeText, isSameSafeCohort, canChooseTarget, canPairAgeTargets, ageBandForYears, isValidAgeYears } from './core.js';
 
 function wsJson(socket, payload) {
   try { socket.send(JSON.stringify(payload)); } catch { /* socket already closed */ }
@@ -82,7 +82,9 @@ export class RandomMatchmaker extends DurableObject {
       userId: url.searchParams.get('userId'),
       alias: String(url.searchParams.get('alias') || 'Anon').slice(0, 24),
       ageBand: url.searchParams.get('ageBand'),
-      target: url.searchParams.get('target'),
+      ageYears: Number(url.searchParams.get('ageYears')),
+      minAge: Number(url.searchParams.get('minAge')),
+      maxAge: Number(url.searchParams.get('maxAge')),
       genderPreference: url.searchParams.get('gender') || '',
       hobby: String(url.searchParams.get('hobby') || '').slice(0, 32).toLowerCase(),
       joinedAt: Date.now(),
@@ -91,7 +93,10 @@ export class RandomMatchmaker extends DurableObject {
       partnerId: null,
       lastSentAt: 0,
     };
-    if (!profile.userId || !isSameSafeCohort(profile.ageBand, url.searchParams.get('cohort')) || !this.targetAllows(profile)) {
+    if (!profile.userId || !isValidAgeYears(profile.ageYears) ||
+        ageBandForYears(profile.ageYears) !== profile.ageBand ||
+        !isSameSafeCohort(profile.ageBand, url.searchParams.get('cohort')) ||
+        !canChooseTarget(profile.ageBand, profile.minAge, profile.maxAge)) {
       return new Response('Invalid match profile', { status: 403 });
     }
 
@@ -105,15 +110,6 @@ export class RandomMatchmaker extends DurableObject {
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  targetAllows(profile) {
-    if (profile.ageBand === 'teen_13_17') return profile.target === 'teen_13_17';
-    if (profile.ageBand === 'adult_18_25' || profile.ageBand === 'adult_26_plus') {
-      return ['adult_all', 'adult_18_25', 'adult_26_plus'].includes(profile.target);
-    }
-    return false;
-  }
-
-
   async tryMatch(socket) {
     const mine = socket.deserializeAttachment();
     if (!mine || mine.status !== 'waiting') return;
@@ -124,7 +120,11 @@ export class RandomMatchmaker extends DurableObject {
       try { other = candidate.deserializeAttachment(); } catch { continue; }
       if (!other || other.status !== 'waiting' || other.userId === mine.userId) continue;
       // Reserve both sockets before awaiting D1 so two concurrent arrivals cannot claim them.
-      if (!canPairAgeTargets(mine.ageBand, mine.target, other.ageBand, other.target)) continue;
+      if (!canPairAgeTargets(
+        mine.ageBand, mine.minAge, mine.maxAge,
+        other.ageBand, other.minAge, other.maxAge,
+        mine.ageYears, other.ageYears
+      )) continue;
       if (mine.hobby !== other.hobby) continue;
       const reservedMine = { ...mine, status: 'matching' };
       const reservedOther = { ...other, status: 'matching' };
@@ -149,8 +149,8 @@ export class RandomMatchmaker extends DurableObject {
       const otherNext = { ...other, status: 'matched', matchId, partnerId: mine.userId };
       socket.serializeAttachment(mineNext);
       candidate.serializeAttachment(otherNext);
-      wsJson(socket, { type: 'matched', matchId, partnerId: other.userId, partnerAlias: other.alias, partnerAge: AGE_BANDS[other.ageBand] || '—' });
-      wsJson(candidate, { type: 'matched', matchId, partnerId: mine.userId, partnerAlias: mine.alias, partnerAge: AGE_BANDS[mine.ageBand] || '—' });
+      wsJson(socket, { type: 'matched', matchId, partnerId: other.userId, partnerAlias: other.alias, partnerAge: `${other.ageYears} tahun` });
+      wsJson(candidate, { type: 'matched', matchId, partnerId: mine.userId, partnerAlias: mine.alias, partnerAge: `${mine.ageYears} tahun` });
       return;
     }
   }
