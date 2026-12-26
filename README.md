@@ -14,7 +14,7 @@ Anonymous is a privacy-first chat and QnA app. The production runtime is a Cloud
 ## Included
 
 - Global public rooms. Messages are stored in D1 for 24 hours, and a Durable Object broadcasts room events over WebSockets.
-- Random one-to-one chat. Waiting users are coordinated by a Durable Object; transcripts are not persisted. Both participants' selected age targets are checked in both directions. Teen accounts (13–17) never match with adult accounts.
+- Random one-to-one chat. Waiting users are coordinated by a Durable Object; transcripts are not persisted. Adult accounts can choose exact target ranges from 18–120 (for example 40–40 or 40–66); Juvenile accounts can still start matching within 13–17. Both participants' selected ranges are checked in both directions. Teen accounts never match with adult accounts.
 - Email/password and email OTP sign-in; these remain locked until the required secrets and public Turnstile key are configured.
 - Anonymous QnA, answers, votes, bookmarks, ownership-aware edit/delete.
 - Block, mute, report, notifications, admin report moderation and account suspension.
@@ -92,9 +92,9 @@ The Worker is already deployed to the URL above.
 
 ## Age safety and launch checklist
 
-The service has a minimum declared account age of 13. Teen accounts can only select `13–17`. Adult accounts can select `18+`, `18–25`, or `26+`; pairing requires both participants' account bands to satisfy the other participant's selected range. Under-13 accounts and cross-cohort teen/adult matching are not supported.
+The service has a minimum declared account age of 13. Each account stores an exact self-declared age (13–120) and a derived cohort. Juvenile accounts (13–17) can start matching within 13–17 only. Adult accounts (18+) can enter a custom minimum/maximum target age from 18–120. Pairing checks both target ranges against the participants' exact ages, and teen/adult cohorts are always separated. Existing accounts are prompted once to add an exact age after this migration; accounts without it cannot enter random matching.
 
-Age bands are self-declared, not identity verification. Do not open random matching broadly until suitable age assurance, moderation coverage, abuse response, privacy notice, retention policy and operational contact are ready.
+Age is self-declared, not identity verification. Keep age assurance, moderation coverage, abuse response, privacy notice, retention policy and operational contact in the launch checklist.
 
 ## Tests and checks
 
