@@ -21,33 +21,45 @@ export function isValidAgeBand(value) {
   return Object.hasOwn(AGE_BANDS, value);
 }
 
-export function canChooseTarget(ageBand, target) {
-  if (ageBand === 'teen_13_17') return target === 'teen_13_17';
-  if (ageBand === 'adult_18_25' || ageBand === 'adult_26_plus') {
-    return ['adult_all', 'adult_18_25', 'adult_26_plus'].includes(target);
-  }
+export function ageBandForYears(ageYears) {
+  const age = Number(ageYears);
+  if (!Number.isInteger(age) || age < 13 || age > 120) return null;
+  if (age <= 17) return 'teen_13_17';
+  if (age <= 25) return 'adult_18_25';
+  return 'adult_26_plus';
+}
+
+export function isValidAgeYears(ageYears) {
+  return ageBandForYears(ageYears) !== null;
+}
+
+export function canChooseTarget(ageBand, minAge, maxAge) {
+  const min = Number(minAge);
+  const max = Number(maxAge);
+  if (!Number.isInteger(min) || !Number.isInteger(max) || min > max || max > 120) return false;
+  if (ageBand === 'teen_13_17') return min === 13 && max === 17;
+  if (ageBand === 'adult_18_25' || ageBand === 'adult_26_plus') return min >= 18;
   return false;
 }
 
 export function isSameSafeCohort(a, b) {
-  if (!a || !b) return false;
-  const aTeen = a === 'teen_13_17';
-  const bTeen = b === 'teen_13_17';
-  return aTeen === bTeen;
+  const teen = value => value === 'teen_13_17';
+  const adult = value => value === 'adult_18_25' || value === 'adult_26_plus';
+  return (teen(a) && teen(b)) || (adult(a) && adult(b));
 }
 
-export function targetAcceptsAge(target, ageBand) {
-  if (target === 'teen_13_17') return ageBand === 'teen_13_17';
-  if (target === 'adult_all') return ageBand === 'adult_18_25' || ageBand === 'adult_26_plus';
-  if (target === 'adult_18_25') return ageBand === 'adult_18_25';
-  if (target === 'adult_26_plus') return ageBand === 'adult_26_plus';
-  return false;
+export function targetAcceptsAge(minAge, maxAge, ageYears) {
+  const min = Number(minAge);
+  const max = Number(maxAge);
+  const age = Number(ageYears);
+  return Number.isInteger(min) && Number.isInteger(max) && Number.isInteger(age) &&
+    min <= age && age <= max;
 }
 
-export function canPairAgeTargets(firstAge, firstTarget, secondAge, secondTarget) {
-  return isSameSafeCohort(firstAge, secondAge) &&
-    targetAcceptsAge(firstTarget, secondAge) &&
-    targetAcceptsAge(secondTarget, firstAge);
+export function canPairAgeTargets(firstAgeBand, firstMinAge, firstMaxAge, secondAgeBand, secondMinAge, secondMaxAge, firstAgeYears, secondAgeYears) {
+  return isSameSafeCohort(firstAgeBand, secondAgeBand) &&
+    targetAcceptsAge(firstMinAge, firstMaxAge, secondAgeYears) &&
+    targetAcceptsAge(secondMinAge, secondMaxAge, firstAgeYears);
 }
 
 export function randomId(prefix = '') {
