@@ -285,7 +285,7 @@
     if (!state.randomSocket) return;
     try { state.randomSocket.send(JSON.stringify({type})); } catch {}
     if (type==='cancel' || type==='stop') { closeRandomSocket(); setRandomState('idle'); }
-    if (type==='skip') { setRandomState('searching'); $('#searchingAge').textContent=ageLabel($('#targetAge').value); $('#searchingCopy').textContent='Nyari partner berikutnya...'; state.restartAfterSkip=true; }
+    if (type==='skip') { setRandomState('searching'); $('#searchingAge').textContent=ageRangeLabel(state.user?.ageBand === 'teen_13_17' ? 13 : Number($('#targetMinAge').value), state.user?.ageBand === 'teen_13_17' ? 17 : Number($('#targetMaxAge').value)); $('#searchingCopy').textContent='Nyari partner berikutnya...'; state.restartAfterSkip=true; }
   };
   const sendRandomMessage = event => {
     event.preventDefault(); const input=$('#randomInput'); const body=input.value.trim();
