@@ -1,0 +1,1 @@
+ALTER TABLE users ADD COLUMN age_years INTEGER CHECK (age_years IS NULL OR age_years BETWEEN 13 AND 120);
